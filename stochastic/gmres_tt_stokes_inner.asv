@@ -1,0 +1,123 @@
+function [sol_u,rel_residual_inner] = gmres_tt_stokes_inner(fem, params, dof, fu, conv_mat)
+%PREC_TT_GMRES GMRES solves system associated with F+Cb where
+%
+%   F^k = IxA*vis + IxQ/dt + IxN_0^k, Cb = -1/dt*CxIxQ.
+%
+% The vectors w and fu are in TT format. See stoch_tt_gmres.
+% TS. Nov 8 2018.
+
+% TS. Apr 24 2019.
+% Use preconditioner (-C+I)xIxQ/dt.
+
+% Ahmet Aydin, January 2025.
+
+% initial x0=0
+
+sol_u0 = tt_zeros(fu.n);
+ru = fu;
+nr = norm(ru);
+nr0 = nr;
+k = 0;
+rel_residual_inner = zeros(params.maxit_gmres_SGtt_inner,1);
+% gmres parameters
+tol =0;
+
+m = params.maxit_gmres_SGtt_inner;
+
+% truncation tolerance
+eps_rel =  params.tol_round_inner;
+
+% initialization
+h = zeros(m+1,m);
+c = zeros(m,1);
+s = zeros(m,1);
+zu = cell(m,1);
+beta = nr*eye(m+1,1);
+vu = cell(m+1,1);
+vu{1} = ru/nr;
+
+% GMRES cycle
+while nr>nr0*tol && k<m
+    k = k+1;
+
+    %! Testing the case of using truncation tolerance with respect to the residual Ahmet 3-2025
+    if params.relative_roundQ
+        eps_rel = (nr/nr0) * params.tol_round_inner;
+    end
+    % right-preconditioned matvec
+    zu{k} = prec_SGtt_inner(vu{k},fem, params, conv_mat, dof);
+
+    xu = matvec_SGtt_inner(zu{k},fem,dof, conv_mat); % prec_mean_matvec(Av,Qv,w,Nv,C,I_nxi,zu,vis,dt);
+    xu = round(xu,eps_rel);
+    %
+    % Gram-Schmidt: dot prod with smaller ranks
+    xu_old = xu;
+    for j = 1:k
+        h(j,k) = dot(vu{j},xu_old);
+        xu = xu - h(j,k)*vu{j};
+    end
+    %{
+    % modified Gram-Schmidt
+    for j = 1:k
+        h(j,k) = dot(vu{j},xu);
+        xu = xu - h(j,k)*vu{j};
+    end
+    %}
+    xu = round(xu,eps_rel);
+    % new Arnoldi vector
+    h(k+1,k) = norm(xu);
+    if h(k+1,k) ~= 0
+        vu{k+1} = xu/h(k+1,k);
+    end
+
+    % Givens rotation
+    if k > 1
+        h(1:k,k) = givapp(c(1:k-1),s(1:k-1),h(1:k,k),k-1);
+    end
+    nu = norm(h(k:k+1,k));
+    if nu ~= 0
+        c(k) = conj(h(k,k)/nu);
+        s(k) = -h(k+1,k)/nu;
+        h(k,k) = c(k)*h(k,k)-s(k)*h(k+1,k);
+        h(k+1,k) = 0;
+        beta(k:k+1) = givapp(c(k),s(k),beta(k:k+1),1);
+    end
+
+
+    % compute update
+    y = h(1:k,1:k)\beta(1:k);
+    du = zu{1}*y(1);
+    for j = 2:k
+        du = du + zu{j}*y(j);
+    end
+    %du = round(du,eps_rel);
+    % preconditioning
+    %prec_du = prec_SGtt_inner(du, fem, params, dof);
+    % update solution
+    sol_u = sol_u0 + du;
+    sol_u = round(sol_u,eps_rel);
+
+    % compute residual
+    prod_u = matvec_SGtt_inner(sol_u,fem,dof,conv_mat); %prec_mean_matvec(Av,Qv,w,Nv,C,I_nxi,sol_u,vis,dt);
+    ru = fu - prod_u;
+    ru = round(ru,eps_rel); flag_u = 0;
+    %[ru,flag_u] = round_abs(ru,eps_abs);
+
+    nr_new = norm(ru);
+    %fprintf('%5d %12.4e %5d %5d %5d %5d\n',iter,nr_new/nr0,sol_u.r(2),sol_u.r(3),ru.r(2),ru.r(3));
+    if flag_u==1
+        break;
+    elseif nr_new>nr
+        flag = 2;
+        break
+    end
+    nr = nr_new;
+    rel_residual_inner(k) = nr_new/nr0;
+end
+if k==m
+    flag = 1;
+end
+
+% output
+
+fprintf('Inner iter:%5d,  residual:%12.4e, r1:%5d,  r2:%5d, \n',k,nr_new/nr0,sol_u.r(2),sol_u.r(3));
