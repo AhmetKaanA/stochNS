@@ -18,6 +18,9 @@ function [usol_det_base, time_steps_det, usol_det, time_steps] = solve_NS_det(fe
 %% Solve deterministic system %%
 tstart = tic; % Start the timer
 deterministicFileName = [params.dataFileName, '_deterministic.mat'];
+if ~isfolder(fullfile(params.folder, 'results', 'deterministic'))
+   mkdir(fullfile(params.folder, 'results', 'deterministic'));
+end
 cd results/deterministic
 if isfile(deterministicFileName) % Check if the deterministic file exists
    load(deterministicFileName, 'usol_det_base', 'time_steps_det')  % Load the deterministic file

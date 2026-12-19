@@ -16,6 +16,8 @@ function zu = prec_SGtt_inner(u, fem, params, conv_mat, dof)
 %   2: Simple preconditioning: (T ⊗ I ⊗ M)^{-1}
 %   3: Approximate inverse with Neumann series for spatial matrices
 %   4: Advanced approximation using convection matrix information
+%   5: Neumann series approximation
+%   6: CP rank-one preconditioner (default)
 %
 % Ahmet Aydin, January 2025.
 
@@ -49,7 +51,7 @@ switch params.precon_type_SGtt_inner
                 zu = mtt(zu, 1, fem.lower_t_mat);
         case 5
                 % Neumann series approximation using convection matrix information
-                % This is the preconditioner introduced in the paper.
+                % Option compared in the paper (truncated Neumann series).
                 zu = mtt(u, 3, fem.Mt, 'div');
                 zu = mtt(zu, 1, fem.t_mat_inv);
                 max_iter = 5; % number of terms in power series
@@ -83,6 +85,13 @@ switch params.precon_type_SGtt_inner
                 end
                 zu = zu+Ktempsum;
                 zu = round(zu, params.tol_round_inner);
+        case 6
+                % CP rank-one preconditioner: inverse of the rank-one CP
+                % approximation F1 x F2 x F3 of the velocity block
+                % (fem.tst_sum_lr, computed in solve_NS_SGtt).
+                zu = (1/fem.tst_sum_lr{4}(1)) * mtt(u, 1, fem.tst_sum_lr{1}(:,:,1), 'div');
+                zu = mtt(zu, 2, fem.tst_sum_lr{2}(:,:,1), 'div');
+                zu = mtt(zu, 3, fem.tst_sum_lr{3}(:,:,1), 'div');
         otherwise
                 error('Unknown preconditioner type')
 end

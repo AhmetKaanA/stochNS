@@ -14,6 +14,10 @@ params.MC = 10;                 % Monte Carlo sample count
 params.runQ_SC = 1;             % 1: run stochastic collocation, 0: skip stochastic collocation
 params.runQ_SGtt = 1;           % 1: run stochastic Galerkin in TT format, 0: skip stochastic Galerkin in TT format
 params.sequential_initQ = 1;    % 1: sequential initialization of timesteps, 0: no sequential solver (setup time step size and number of steps)
+params.windowsQ = 1;            % 1: solve TT-SGFEM on consecutive time windows, 0: one all-at-once system for the whole interval
+params.win_max_steps = 10;      % largest number of time steps in a window
+params.win_kappa = 4;           % window length at most win_kappa*tau_star, tau_star = h/U_max of the mean flow
+params.meanStartQ = 1;          % 1: start each window from the mean trajectory (backward Euler at the mean viscosity), 0: from the previous state
 
 %% path setup
 params.folder = fileparts(which(mfilename));
@@ -94,7 +98,7 @@ params.precon_type_SGtt = 3;        % 1: no preconditioning, 3/4: LSC-based prec
 % 4: (E x I x (tau*M + A_0 + N_0))
 % 5: Neumann series preconditioner
 % 6: CP rank-1 preconditioner
-params.precon_type_SGtt_inner = 5;
+params.precon_type_SGtt_inner = 6;   % 6 (CP1) is the preconditioner of the windowed solver
 
 params.innerGmresQ = 1;  % 0: rank-one approximation, 1: inner GMRES
 params.refineQ = 0;      % 1: refine time steps, 0: keep the original grid

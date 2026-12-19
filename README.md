@@ -49,7 +49,7 @@ setup config.m and run go_solver_main.m
    |
    +-- Monte Carlo -----+
    +-- collocation -----+--> combined MAT result (results/)
-   +-- TT-SGFEM --------+
+   +-- TT-SGFEM --------+   (one system, or one per time window)
                               |
                               +--> figures (run go_show_results.m)
 ```
@@ -101,6 +101,7 @@ Common options on the `config.m` include following.
 - **Time grid and initialization** 
   - `params.sequential_initQ = 0` uses the prescribed uniform step size `params.dt`, the specified number of steps `dof.nt`, and a zero stochastic initial approximation. 
   - `params.sequential_initQ = 1` informs time steps by sequential solution of mean problem. The deterministic result is cached under `results/deterministic/`.
+- **Time windows** `params.windowsQ = 1` (default) splits the time grid into consecutive windows and solves one all-at-once TT system per window ([`solve_NS_SGtt_windows.m`](stochastic/solve_NS_SGtt_windows.m)). The last velocity of a window is the initial condition of the next. A window has at most `params.win_max_steps` steps (10), and its length is at most `params.win_kappa` (4) times tau* = h/U_max, the time the fastest mean flow needs to cross one element ([`time_windows.m`](common_scripts/time_windows.m), [`mean_flow_time_scale.m`](common_scripts/mean_flow_time_scale.m)). With `params.meanStartQ = 1` each window starts from the mean trajectory, a backward Euler solve at the mean viscosity on the same grid ([`solve_NS_det_seq.m`](deterministic/solve_NS_det_seq.m)). `params.windowsQ = 0` solves one system for the whole interval, as before.
 ## Repository layout
 
 ```text

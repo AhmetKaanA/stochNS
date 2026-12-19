@@ -34,8 +34,23 @@ end
 
 %% TT-SGFEM method
 if params.runQ_SGtt
-    [sol.usol_SGtt, sol.rel_residuals_SGtt, sol.rel_ranks_SGtt] = ...
-        solve_NS_SGtt(fem, params, dof, sol.usol_det);
+    if params.windowsQ
+        % Mean trajectory: backward Euler at the mean viscosity on the same grid.
+        [Umean, Pmean] = solve_NS_det_seq(fem, params, dof, fem.A{1});
+        if params.meanStartQ
+            fem.Umean = Umean; fem.Pmean = Pmean;
+        end
+        % Windows: at most win_max_steps steps, and the fastest mean flow
+        % crosses at most win_kappa elements during a window.
+        tau_star = mean_flow_time_scale(fem, dof, Umean);
+        sol.windows = time_windows(params.time_steps, params.win_max_steps, params.win_kappa*tau_star);
+        fprintf('%d time windows (tau* = %.3g)\n', numel(sol.windows), tau_star);
+        [sol.usol_SGtt, sol.window_info] = ...
+            solve_NS_SGtt_windows(fem, params, dof, sol.usol_det, sol.windows);
+    else
+        [sol.usol_SGtt, sol.rel_residuals_SGtt, sol.rel_ranks_SGtt] = ...
+            solve_NS_SGtt(fem, params, dof, sol.usol_det);
+    end
 end
 
 %% Save results
